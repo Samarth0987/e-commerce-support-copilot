@@ -2,6 +2,7 @@ import React from 'react'
 import { useLocation } from 'react-router-dom'
 
 const pageMeta = {
+  '/admin-dashboard': 'Admin Dashboard',
   '/dashboard':     'Dashboard',
   '/create-ticket': 'Create Ticket',
   '/tickets':       'Ticket Queue',

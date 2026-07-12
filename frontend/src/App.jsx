@@ -6,6 +6,7 @@ import Sidebar        from './components/Sidebar'
 import Navbar         from './components/Navbar'
 import Login          from './pages/Login'
 import Dashboard      from './pages/Dashboard'
+import AdminDashboard from './pages/AdminDashboard'
 import CreateTicket   from './pages/CreateTicket'
 import TicketQueue    from './pages/TicketQueue'
 import TicketDetails  from './pages/TicketDetails'
@@ -41,9 +42,30 @@ function AgentRoute({ children }) {
   return children
 }
 
+function AdminRoute({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return null
+  if (!user) return <Navigate to="/login" replace />
+  if (user.role !== 'admin') {
+    const fallback = user.role === 'agent' ? '/dashboard' : '/my-tickets'
+    return <Navigate to={fallback} replace />
+  }
+  return children
+}
+
+function StaffRoute({ children }) {
+  const { user, loading } = useAuth()
+  if (loading) return null
+  if (!user) return <Navigate to="/login" replace />
+  if (!['agent', 'admin'].includes(user.role)) return <Navigate to="/my-tickets" replace />
+  return children
+}
+
 function AppRoutes() {
   const { user } = useAuth()
-  const defaultPath = user ? (user.role === 'agent' ? '/dashboard' : '/my-tickets') : '/login'
+  const defaultPath = user
+    ? (user.role === 'agent' ? '/dashboard' : user.role === 'admin' ? '/admin-dashboard' : '/my-tickets')
+    : '/login'
 
   return (
     <Routes>
@@ -52,9 +74,10 @@ function AppRoutes() {
 
       {/* Agent-only */}
       <Route path="/dashboard"      element={<AgentRoute><AppLayout><Dashboard     /></AppLayout></AgentRoute>} />
-      <Route path="/tickets"        element={<AgentRoute><AppLayout><TicketQueue   /></AppLayout></AgentRoute>} />
-      <Route path="/tickets/:id"    element={<AgentRoute><AppLayout><TicketDetails /></AppLayout></AgentRoute>} />
-      <Route path="/analytics"      element={<AgentRoute><AppLayout><Analytics     /></AppLayout></AgentRoute>} />
+      <Route path="/admin-dashboard" element={<AdminRoute><AppLayout><AdminDashboard /></AppLayout></AdminRoute>} />
+      <Route path="/tickets"        element={<StaffRoute><AppLayout><TicketQueue   /></AppLayout></StaffRoute>} />
+      <Route path="/tickets/:id"    element={<StaffRoute><AppLayout><TicketDetails /></AppLayout></StaffRoute>} />
+      <Route path="/analytics"      element={<StaffRoute><AppLayout><Analytics     /></AppLayout></StaffRoute>} />
       <Route path="/knowledge-base" element={<AgentRoute><AppLayout><KnowledgeBase /></AppLayout></AgentRoute>} />
 
       {/* User + Agent */}

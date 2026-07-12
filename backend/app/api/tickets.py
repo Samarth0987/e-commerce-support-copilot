@@ -42,7 +42,7 @@ def list_tickets(
     db: Session = Depends(get_db),
     current_user: models.User = Depends(get_current_user),
 ):
-    if current_user.role == "agent":
+    if current_user.role in ("agent", "admin"):
         tickets = db.query(models.Ticket).order_by(models.Ticket.created_at.desc()).all()
     else:
         tickets = (

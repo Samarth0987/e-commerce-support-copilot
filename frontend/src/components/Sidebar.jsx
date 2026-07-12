@@ -10,6 +10,12 @@ const agentNav = [
   { path: '/analytics',       label: '📊 Analytics'      },
 ]
 
+const adminNav = [
+  { path: '/admin-dashboard', label: '🛡️ Admin Dashboard' },
+  { path: '/tickets',         label: '📋 All Activities'  },
+  { path: '/analytics',       label: '📊 Analytics'       },
+]
+
 const userNav = [
   { path: '/my-tickets',      label: '🎫 My Tickets'     },
   { path: '/create-ticket',   label: '➕ New Ticket'      },
@@ -20,7 +26,10 @@ export default function Sidebar() {
   const location         = useLocation()
   const { user, logout } = useAuth()
 
-  const navItems = user?.role === 'agent' ? agentNav : userNav
+  const navItems =
+    user?.role === 'agent' ? agentNav :
+    user?.role === 'admin' ? adminNav :
+    userNav
 
   return (
     <aside className="sidebar">
@@ -52,11 +61,11 @@ export default function Sidebar() {
       <div className="sidebar-footer">
         <div style={{ marginBottom: 10 }}>
           <div style={{ fontWeight: 'bold', color: '#ecf0f1', fontSize: 13 }}>
-            {user?.role === 'agent' ? '🧑‍💼' : '👤'} {user?.username}
+            {user?.role === 'agent' ? '🧑‍💼' : user?.role === 'admin' ? '🛡️' : '👤'} {user?.username}
           </div>
           <div style={{ marginTop: 4 }}>
             <span style={{
-              background: user?.role === 'agent' ? '#3498db' : '#27ae60',
+              background: user?.role === 'agent' ? '#3498db' : user?.role === 'admin' ? '#8e44ad' : '#27ae60',
               color: 'white', padding: '2px 8px', borderRadius: 10,
               fontSize: 10, fontWeight: 'bold',
             }}>

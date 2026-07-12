@@ -16,7 +16,11 @@ export default function Login() {
     setLoading(true)
     try {
       const user = await login(username, password)
-      navigate(user.role === 'agent' ? '/dashboard' : '/create-ticket')
+      navigate(
+        user.role === 'agent' ? '/dashboard' :
+        user.role === 'admin' ? '/admin-dashboard' :
+        '/create-ticket'
+      )
     } catch (err) {
       setError(err.message || 'Login failed')
     } finally {
@@ -99,7 +103,20 @@ export default function Login() {
           <div style={{ fontSize: 12, fontWeight: 'bold', color: '#777', marginBottom: 10, textTransform: 'uppercase', letterSpacing: '0.5px' }}>
             🔑 Test Credentials
           </div>
-          <div style={{ display: 'flex', gap: 10 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 10 }}>
+            <button
+              id="fill-admin-creds"
+              onClick={() => fillCreds('admin', 'admin123')}
+              style={{
+                padding: '10px', border: '1px solid #ddd', borderRadius: 4,
+                background: '#f4ecf7', cursor: 'pointer', textAlign: 'center',
+              }}
+            >
+              <div style={{ fontSize: 18, marginBottom: 4 }}>🛡️</div>
+              <div style={{ fontSize: 12, fontWeight: 'bold', color: '#2c3e50' }}>Admin</div>
+              <div style={{ fontSize: 11, color: '#999' }}>admin / admin123</div>
+              <div style={{ fontSize: 10, color: '#8e44ad', marginTop: 3 }}>View all activity</div>
+            </button>
             <button
               id="fill-agent-creds"
               onClick={() => fillCreds('agent', 'agent123')}

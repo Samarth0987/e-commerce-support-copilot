@@ -4,7 +4,7 @@ from sqlalchemy import func
 from datetime import datetime, timedelta
 from ..db.database import get_db
 from ..db import models
-from ..utils.auth import require_agent
+from ..utils.auth import require_staff
 
 router = APIRouter(prefix="/api/analytics", tags=["analytics"])
 
@@ -20,7 +20,7 @@ TYPE_COLORS = {
 @router.get("/")
 def get_analytics(
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(require_agent)
+    current_user: models.User = Depends(require_staff)
 ):
     total     = db.query(models.Ticket).count()
     open_c    = db.query(models.Ticket).filter(models.Ticket.status == "Open").count()

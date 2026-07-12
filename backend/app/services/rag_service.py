@@ -15,6 +15,7 @@ import json
 import math
 import uuid
 import logging
+import re
 from typing import Optional, List
 from dotenv import load_dotenv
 
@@ -100,9 +101,23 @@ def _cosine(a: List[float], b: List[float]) -> float:
 
 def _keyword_score(query: str, text: str) -> float:
     """Fallback: word-overlap score when Gemini key not set."""
-    q = set(query.lower().split())
-    t = set(text.lower().split())
+    q = set(re.findall(r"[a-z0-9]+", query.lower()))
+    t = set(re.findall(r"[a-z0-9]+", text.lower()))
     return len(q & t) / max(len(q), 1)
+
+
+def _doc_type_weight(doc_type: str) -> float:
+    """Prefer curated FAQs over noisier resolved-ticket snippets in fallback mode."""
+    return {
+        "faq": 1.25,
+        "product": 1.1,
+        "resolved": 0.9,
+    }.get(doc_type, 1.0)
+
+
+def _title_boost(query: str, title: str) -> float:
+    """Titles are usually more precise signals than chunk body text for FAQ matching."""
+    return _keyword_score(query, title) * 0.35
 
 
 # ─── Core RAG Operations ──────────────────────────────────────────────────────
@@ -150,7 +165,8 @@ def search(query: str, top_k: int = TOP_K) -> List[dict]:
         if query_emb and emb:
             score = _cosine(query_emb, emb)
         else:
-            score = _keyword_score(query, f"{chunk['title']} {chunk['text']}")
+            base_score = _keyword_score(query, f"{chunk['title']} {chunk['text']}")
+            score = (base_score * _doc_type_weight(chunk["doc_type"])) + _title_boost(query, chunk["title"])
         scored.append((score, chunk))
 
     scored.sort(key=lambda x: x[0], reverse=True)

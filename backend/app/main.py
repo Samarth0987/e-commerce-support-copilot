@@ -39,6 +39,7 @@ def seed_users():
     try:
         defaults = [
             {"username": "agent", "email": "agent@company.com",  "password": "agent123", "role": "agent"},
+            {"username": "admin", "email": "admin@company.com",  "password": "admin123", "role": "admin"},
             {"username": "user",  "email": "user@example.com",   "password": "user123",  "role": "user"},
         ]
         for u in defaults:

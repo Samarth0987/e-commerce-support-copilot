@@ -131,8 +131,15 @@ def investigate_ticket(
 
     # ── Fallback ─────────────────────────────────────────────────────────────
     log.info("Using rule-based investigation (Gemini not available)")
-    result = _fallback_investigation(ticket_type, description, payment_id, order_id, refund_id)
-    result["sources_used"] = "None"
+    result = _fallback_investigation(
+        ticket_type,
+        description,
+        payment_id,
+        order_id,
+        refund_id,
+        rag_context=rag_context,
+    )
+    result["sources_used"] = ", ".join(_extract_source_titles(rag_context)) or "None"
     return result
 
 
@@ -192,7 +199,7 @@ def suggest_agent_reply(
         return reply
 
     # ── Fallback template ────────────────────────────────────────────────────
-    return _fallback_reply(ticket_type, resolution)
+    return _fallback_reply(ticket_type, summary, resolution)
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -255,11 +262,71 @@ def _build_findings(ticket_type, payment_id, order_id, refund_id,
     }
 
 
-def _fallback_investigation(ticket_type, description, payment_id, order_id, refund_id):
+def _extract_source_titles(rag_context: str) -> list[str]:
+    return re.findall(r"\[Source \d+ [^\]]*\]: (.+)", rag_context or "")
+
+
+def _payment_case_from_context(description: str, rag_context: str) -> Optional[str]:
+    haystack = f"{description} {rag_context}".lower()
+    rules = [
+        ("cashback_missing", ("cashback", "campaign", "offer")),
+        ("coupon_issue", ("coupon", "promo", "discount")),
+        ("refund_delay", ("refund", "credited", "credit back", "bank transfer")),
+        ("payment_order_missing", ("payment", "deducted", "order", "not created")),
+    ]
+    for case, needles in rules:
+        if any(needle in haystack for needle in needles):
+            return case
+    return None
+
+
+def _fallback_investigation(ticket_type, description, payment_id, order_id, refund_id, rag_context=""):
     from datetime import datetime, timedelta
     gateways = ["Razorpay", "Paytm", "PhonePe"]
     banks    = ["HDFC Bank", "SBI", "ICICI Bank"]
     est      = (datetime.utcnow() + timedelta(days=5)).strftime("%Y-%m-%d")
+
+    if ticket_type == "Payment":
+        payment_case = _payment_case_from_context(description, rag_context)
+        if payment_case == "cashback_missing":
+            return {
+                "summary": (
+                    f"Payment {payment_id or 'ID'} succeeded, but the cashback benefit was not applied "
+                    "after checkout. The issue appears related to campaign eligibility validation or delayed reward posting."
+                ),
+                "root_cause": "Cashback offer validation did not complete for the successful transaction.",
+                "resolution": "Verify Campaign Eligibility & Apply Cashback",
+                "priority": "Medium",
+                "findings": {
+                    "paymentFound": bool(payment_id),
+                    "paymentStatus": "SUCCESS",
+                    "orderCreated": True,
+                    "amount": f"₹{random.randint(499,9999)}",
+                    "gateway": random.choice(gateways),
+                    "failureReason": "Cashback posting validation failed",
+                },
+                "ai_powered": False,
+            }
+
+        if payment_case == "coupon_issue":
+            return {
+                "summary": (
+                    "The payment flow completed, but the discount logic did not apply correctly during checkout. "
+                    "The likely cause is a stale promotion cache or coupon eligibility mismatch."
+                ),
+                "root_cause": "Promotion validation failed during checkout.",
+                "resolution": "Validate Coupon & Reprocess Benefit",
+                "priority": "Medium",
+                "findings": {
+                    "paymentFound": bool(payment_id),
+                    "paymentStatus": "SUCCESS",
+                    "orderCreated": True,
+                    "amount": f"₹{random.randint(499,9999)}",
+                    "gateway": random.choice(gateways),
+                    "failureReason": "Promotion validation failure",
+                },
+                "ai_powered": False,
+            }
 
     templates = {
         "Payment": {
@@ -320,7 +387,16 @@ def _fallback_investigation(ticket_type, description, payment_id, order_id, refu
     return {**data, "ai_powered": False}
 
 
-def _fallback_reply(ticket_type: str, resolution: str) -> str:
+def _fallback_reply(ticket_type: str, summary: str, resolution: str) -> str:
+    payment_summary = (summary or "").lower()
+    if ticket_type == "Payment" and "cashback" in payment_summary:
+        return (
+            "Thank you for reporting this. We reviewed the transaction and confirmed that your payment succeeded, "
+            "but the cashback benefit was not applied correctly after checkout. We are now running the "
+            f"'{resolution}' process and will update the cashback within 24 hours if the offer terms were met. "
+            "We appreciate your patience while we correct this."
+        )
+
     templates = {
         "Payment":   f"Thank you for bringing this to our attention. Our investigation confirms that your payment was successfully processed, however the order was not created due to a temporary service interruption. We have initiated the '{resolution}' process and your order will be confirmed within 24 hours. We sincerely apologize for the inconvenience.",
         "Refund":    f"We understand how frustrating a delayed refund can be. Our team has reviewed your case and confirmed that the refund has been initiated from our end. The '{resolution}' action has been taken and the amount should reflect in your account within 5-7 business days depending on your bank. Thank you for your patience.",

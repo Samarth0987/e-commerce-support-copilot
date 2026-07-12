@@ -45,8 +45,9 @@ Agent Reply Draft (editable before sending)
 cd backend
 pip install -r requirements.txt
 
-# Optional: add your Gemini API key for real AI
-echo "GEMINI_API_KEY=your_key_here" > .env
+# Add your local environment variables
+cp .env.example .env
+# Then edit .env and set SECRET_KEY (required). GEMINI_API_KEY is optional for real AI.
 
 python3 -m uvicorn app.main:app --reload --port 8000
 ```
@@ -141,6 +142,7 @@ e-commerce support/
 Create `backend/.env`:
 
 ```
+SECRET_KEY=replace_with_a_long_random_secret
 GEMINI_API_KEY=your_gemini_api_key_here   # Get free at aistudio.google.com
 DATABASE_URL=postgresql://...              # Optional: leave blank for SQLite
 ```
